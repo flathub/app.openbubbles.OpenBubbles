@@ -18,8 +18,11 @@
 # Flathub's own mpv (flathub/io.mpv.Mpv, at mpv 0.42.0 on 2026-11-12), cut down to what libmpv needs here.
 #
 # FaceTime's libfdk-aac is not here: the user brings it (the desktop FaceTime port's rule, "require user to provide
-# it"). Inside the sandbox `/usr` is the runtime's, so `--filesystem=host-os:ro` shows the computer's own `/usr` under
-# `/run/host`, where desktop-media/codecs/src/fdk.rs looks for it; a file chosen in Settings comes first, as everywhere.
+# it"), as a file chosen in Settings, whose picker sees what the sandbox does: the runtime and xdg-download. A copy
+# installed on the computer is not found by itself, since `/usr` in here is the runtime's. `--filesystem=host-os:ro`,
+# which showed the computer's own `/usr` under `/run/host` where desktop-media/codecs/src/fdk.rs looks for one, is
+# left out for now (2026-12-03); a user can grant it themselves, and the lookup then finds it:
+#   flatpak override --user --filesystem=host-os:ro app.openbubbles.OpenBubbles
 app-id: app.openbubbles.OpenBubbles
 runtime: org.gnome.Platform
 runtime-version: '51'
@@ -36,8 +39,6 @@ finish-args:
   - --device=dri
   - --talk-name=org.freedesktop.Notifications
   - --filesystem=xdg-download
-  # The computer's own /usr, read-only, under /run/host: FaceTime's libfdk-aac (fdk.rs).
-  - --filesystem=host-os:ro
 cleanup:
   - /include
   - /lib/pkgconfig
