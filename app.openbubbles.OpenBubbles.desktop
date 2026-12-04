@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=OpenBubbles
+Comment=OpenBubbles client for Linux
+Exec=OpenBubbles
+Icon=app.openbubbles.OpenBubbles
+Terminal=false
+Categories=Network;InstantMessaging;Chat;

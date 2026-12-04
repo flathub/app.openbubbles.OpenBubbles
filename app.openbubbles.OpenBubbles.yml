@@ -1,186 +1,152 @@
+# OpenBubbles' Flatpak: OpenBubbles' own Flathub identity (flathub/app.openbubbles.OpenBubbles -- app id, desktop
+# entry, metainfo), around the Linux app images `:desktop:crossDistribution -PdesktopTarget=linux-x64|linux-aarch64`
+# makes on the Mac, fetched from where they are published (the `openbubbles` module below). The desktop entry, the
+# metainfo, its screenshots and the icons are in this repository.
+#
+# The runtime is GNOME's, as OpenBubbles' Flathub app's is: the app image brings its own Java (JetBrains Runtime), and
+# needs GTK 3 (JavaFX's web view, AWT's file dialog), GStreamer (FaceTime) and libadwaita (zenity) from the runtime.
+#
+# Nothing the runtime or its extensions provide is bundled (user, 2026-11-13: "cut out everything already in the
+# runtime, or available by dependencies rather than bundling"). From them:
+#   - FFmpeg: the libraries, with libx264, and the `ffmpeg` and `ffprobe` tools the app runs (video compression with
+#     libx264, voice notes, thumbnails), from the runtime's codec extension, org.freedesktop.Platform.codecs-extra,
+#     which Flatpak installs with the runtime (FFmpeg 8.1.3 for GNOME 51). libmpv is built against the same FFmpeg,
+#     whose headers are in the SDK.
+#   - `parecord` (voice notes), `pw-record`, `xdg-open`, GStreamer and its plugins (x264enc from the codec extension).
+# Built here, because neither the runtime, its SDK nor any extension it declares has them: libmpv (media playback)
+# with libass and libplacebo, which it needs, and zenity (the folder picker). Their versions and options follow
+# Flathub's own mpv (flathub/io.mpv.Mpv, at mpv 0.42.0 on 2026-11-12), cut down to what libmpv needs here.
+#
+# FaceTime's libfdk-aac is not here: the user brings it (the desktop FaceTime port's rule, "require user to provide
+# it"). Inside the sandbox `/usr` is the runtime's, so `--filesystem=host-os:ro` shows the computer's own `/usr` under
+# `/run/host`, where desktop-media/codecs/src/fdk.rs looks for it; a file chosen in Settings comes first, as everywhere.
 app-id: app.openbubbles.OpenBubbles
 runtime: org.gnome.Platform
-runtime-version: '48'
+runtime-version: '51'
 sdk: org.gnome.Sdk
-command: bluebubbles
+command: OpenBubbles
 separate-locales: false
 finish-args:
   - --share=ipc
-  - --socket=wayland
-  - --socket=fallback-x11
-  - --device=dri
-  - --socket=pulseaudio
-  - --system-talk-name=org.freedesktop.NetworkManager
-  - --system-talk-name=org.freedesktop.NetworkManager.Connection.Active
-  - --system-talk-name=org.freedesktop.FileManager1
-  - --talk-name=org.freedesktop.Notifications
-  - --talk-name=org.kde.StatusNotifierWatcher
-  - --env=NOTIFY_IGNORE_PORTAL=1
   - --share=network
+  # AWT draws through X11 only (XWayland on a Wayland desktop): x11 itself, not fallback-x11, which a Wayland
+  # session would leave without a display.
+  - --socket=x11
+  - --socket=pulseaudio
+  - --device=dri
+  - --talk-name=org.freedesktop.Notifications
   - --filesystem=xdg-download
-modules:
-  - 'shared-modules/libappindicator/libappindicator-gtk3-12.10.json'
-  - 'shared-modules/dbus-glib/dbus-glib.json'
-  - name: zenity
-    buildsystem: meson
-    sources:
-      - type: git
-        url: https://gitlab.gnome.org/GNOME/zenity.git
-        tag: 4.0.2
-        commit: f540eaddb8ddfec95f37ab0298579c458ab3d19b
-    cleanup:
-      - /share
-      - /bin/gdialog
-  - name: xorg-libXmu
-    sources:
-      - type: git
-        url: https://gitlab.freedesktop.org/xorg/lib/libxmu.git
-        tag: libXmu-1.2.1
-        commit: 792f80402ee06ce69bca3a8f2a84295999c3a170
-  - name: wmctrl
-    sources:
-      - type: git
-        url: https://github.com/dancor/wmctrl.git
-        commit: 0181e8e4a7ed98255f6ef930875e56560f19aa95
-  - name: objectbox
-    buildsystem: simple
-    build-commands:
-      - 'cp -r libobjectbox.so /app/lib/'
-    sources:
-      - type: archive
-        only-arches:
-          - x86_64
-        url: https://github.com/objectbox/objectbox-c/releases/download/v4.0.3/objectbox-linux-x64.tar.gz
-        sha256: 00175bc00ad2e806a13d3a96a3b15ea51b43283328aa73cefe5bb8e8d435e035
-      - type: archive
-        only-arches:
-          - aarch64
-        url: https://github.com/objectbox/objectbox-c/releases/download/v4.0.3/objectbox-linux-aarch64.tar.gz
-        sha256: ff840ad48307ef85f919ba9da506dff4a113af37747e7f37ca4fbb9957e62367
-  - name: libidn
-    config-opts:
-      - --disable-static
-    sources:
-      - type: archive
-        url: https://ftp.gnu.org/gnu/libidn/libidn-1.43.tar.gz
-        sha256: bdc662c12d041b2539d0e638f3a6e741130cdb33a644ef3496963a443482d164
-    cleanup:
-      - /bin/*
-      - /share/*
-  - name: libmpv
-    buildsystem: simple
-    build-commands:
-      - 'python3 waf configure --prefix=/app --enable-libmpv-shared --disable-cplayer --disable-alsa --disable-manpage-build --disable-debug-build'
-      - 'python3 waf build'
-      - 'python3 waf install'
-    sources:
-      - type: git
-        url: https://github.com/mpv-player/mpv.git
-        tag: v0.34.1
-        commit: 349e437466163cb52f7d0aa227d4606edd9db501
-      - type: file
-        url: https://waf.io/waf-2.0.26
-        sha256: dcec3e179f9c33a66544f1b3d7d91f20f6373530510fa6a858cddb6bfdcde14b
-        dest-filename: waf
-    cleanup:
-      - /include
-      - /lib/pkgconfig
-      - /share/man
-    modules:
-      - name: nv-codec-headers
-        no-autogen: true
-        make-install-args:
-          - 'PREFIX=/app'
-        sources:
-          - type: git
-            url: https://github.com/FFmpeg/nv-codec-headers.git
-            tag: n12.2.72.0
-            commit: c69278340ab1d5559c7d7bf0edf615dc33ddbba7
-        cleanup:
-          - '*'
-      - name: libass
-        config-opts:
-          - --disable-static
-        sources:
-          - type: archive
-            url: https://github.com/libass/libass/releases/download/0.17.3/libass-0.17.3.tar.xz
-            sha256: eae425da50f0015c21f7b3a9c7262a910f0218af469e22e2931462fed3c50959
-      - name: ffmpeg-old
-        sources:
-          - type: archive
-            url: https://ffmpeg.org/releases/ffmpeg-4.3.8.tar.xz
-            sha256: 103fd01f78c596c4c974ddf180dabaf149a86d234988895a0e566a5ff4afa444
-  - name: fmedia
-    buildsystem: simple
-    only_arches:
-      - x86_64
-    build-commands:
-      - 'mkdir -p /app/bin'
-      - 'cp -r fmedia-1 /app/bin'
-      - 'ln -s /app/bin/fmedia-1/fmedia /app/bin/fmedia'
-    sources:
-      - type: archive
-        dest: fmedia-1
-        url: https://master.dl.sourceforge.net/project/fmedia/v1.23.1/fmedia-1.23.1-linux-amd64.tar.xz
-        sha256: 14b181aef14addcfc08e23a9b47c9eba8d2d5359f90a6155a5254f501036a846
-  - name: arp
-    buildsystem: simple
-    build-commands:
-      - 'yes "" | make arp'
-      - 'install -Dm755 arp /app/bin/arp'
-    sources:
-      - type: git
-        url: https://github.com/ecki/net-tools.git
-        tag: v2.10
-        commit: 80d7b95067f1f22fece9537dea6dff53081f4886
-  - name: bluebubbles
-    buildsystem: simple
-    build-commands:
-      - 'cp -r bluebubbles /app/'
-      - 'mkdir -p /app/bin'
-      - 'ln -s /app/bluebubbles/bluebubbles /app/bin/bluebubbles'
-      - 'install -Dm644 app.openbubbles.OpenBubbles.metainfo.xml -t /app/share/metainfo/'
-      - 'install -Dm644 128x128.png /app/share/icons/hicolor/128x128/apps/${FLATPAK_ID}.png'
-      - 'install -Dm644 app.openbubbles.OpenBubbles.desktop -t /app/share/applications/'
-    sources:
-      - type: archive
-        only_arches:
-          - x86_64
-        dest: bluebubbles
-        url: https://github.com/OpenBubbles/openbubbles-app/releases/download//v1.15.0%2B205/bluebubbles-linux-x86_64.tar
-        sha256: 5584a4e79dbd22fcf19b51fb6ff6426d7f132555677e1ae9d3421f04657b563a
-      - type: file
-        url: https://raw.githubusercontent.com/OpenBubbles/openbubbles-app/540e3999d170dd321a4f6a501228a1ef80db8a77/flatpak/app.openbubbles.OpenBubbles.metainfo.xml
-        sha256: 0ca22c8eb3462b973f2eb2f0f57ee4208335f0b538b0d3dea435bb07eb12e749
-      - type: file
-        url: https://raw.githubusercontent.com/OpenBubbles/openbubbles-app/81a8adc74937f616abff832ac5f79c7101a5cec0/flatpak/128x128.png
-        sha256: 685abb3489a2a4bf4f4f75607fa916b5e6850599b12f76cf696888aa9f4b3cc6
-      - type: file
-        url: https://raw.githubusercontent.com/OpenBubbles/openbubbles-app/540e3999d170dd321a4f6a501228a1ef80db8a77/flatpak/app.openbubbles.OpenBubbles.desktop
-        sha256: 98fb82dd69262e99a26ea1a3434e93e9390e8ca2eb81d4c2de39c67404f9b3bd
-    cleanup:
-      - /bluebubbles/data/flutter_assets/packages/media_kit/
-      - /bluebubbles/data/flutter_assets/packages/record_web/
-      - /bluebubbles/data/flutter_assets/packages/wakelock_plus/
-  - name: pdfium
-    buildsystem: simple
-    build-commands:
-      - mv libpdfium/libpdfium.so /app/bluebubbles/lib
-    sources:
-      - type: archive
-        only_arches:
-          - x86_64
-        url: https://github.com/bblanchon/pdfium-binaries/releases/download/chromium%2F7087/pdfium-linux-x64.tgz
-        sha256: b38605588c4d3cfb27a59fc1c020e502df8b1409e3b8a52806a44934f7a4e793
-        dest: libpdfium
-      - type: archive
-        only_arches:
-          - aarch64
-        url: https://github.com/bblanchon/pdfium-binaries/releases/download/chromium%2F7087/pdfium-linux-arm64.tgz
-        sha256: 2000615c248a9ac704329a5c6676a45e14fe8e66c67f51e9f3f39bb549861703
-        dest: libpdfium
+  # The computer's own /usr, read-only, under /run/host: FaceTime's libfdk-aac (fdk.rs).
+  - --filesystem=host-os:ro
 cleanup:
   - /include
   - /lib/pkgconfig
   - /share/man
-  - /man
+  - /share/doc
+  - '*.la'
+  - '*.a'
+modules:
+  - name: libass
+    config-opts:
+      - --disable-static
+      - --enable-asm
+      - --enable-harfbuzz
+      - --enable-fontconfig
+    sources:
+      - type: git
+        url: https://github.com/libass/libass.git
+        tag: 0.17.5
+        commit: 4a05d8127f525943ebf45fdc6497c9e665947f0d
+
+  # From its author's GitHub mirror, at io.mpv.Mpv's commit: code.videolan.org, where io.mpv.Mpv takes it from,
+  # refused connections on 2026-11-12 (port 443, from the Mac and the build VM alike).
+  - name: libplacebo
+    buildsystem: meson
+    config-opts:
+      - -Dvulkan=enabled
+      - -Dshaderc=enabled
+      # Not its demo player (plplay), which it builds and installs by default.
+      - -Ddemos=false
+    sources:
+      - type: git
+        url: https://github.com/haasn/libplacebo.git
+        tag: v7.387.0
+        commit: 275f7dea27924cdd34ab2e6c20e448b6bc4fab65
+
+  # libmpv only: the app plays through mpv's render API into its own windows (MpvPlayer), never mpv's. Against the
+  # runtime's FFmpeg, so it plays what the codec extension decodes.
+  - name: mpv
+    buildsystem: meson
+    config-opts:
+      - -Dlibmpv=true
+      - -Dcplayer=false
+      - -Dbuild-date=false
+      - -Dlua=disabled
+      - -Djavascript=disabled
+      - -Dmanpage-build=disabled
+      - -Dhtml-build=disabled
+      - -Dpdf-build=disabled
+      - -Dwerror=false
+    sources:
+      - type: git
+        url: https://github.com/mpv-player/mpv.git
+        tag: v0.42.0
+        commit: b0841e8c4d156b8403dc1876c4cbd9011eb583f3
+
+  # The folder picker's last choice after qarma and kdialog (FolderPicker), as OpenBubbles' Flathub app builds it.
+  - name: zenity
+    buildsystem: meson
+    config-opts:
+      - -Dmanpage=false
+    sources:
+      - type: git
+        url: https://gitlab.gnome.org/GNOME/zenity.git
+        tag: 4.2.2
+        commit: c0f30c18e55b6a0cf5c2deb1c7449debb79027dc
+    cleanup:
+      - /share/help
+      - /bin/gdialog
+
+  # The app image, as the tarball has it, in /app/lib/openbubbles; `OpenBubbles` on PATH (the desktop entry's Exec,
+  # and what the Background portal registers for launch at login) runs its launcher.
+  - name: openbubbles
+    buildsystem: simple
+    build-options:
+      # Built and stripped on the Mac already; left exactly as the tarball has it.
+      no-debuginfo: true
+      strip: false
+    build-commands:
+      - mkdir -p /app/lib/openbubbles
+      - cp -a bin lib licenses /app/lib/openbubbles/
+      - install -Dm755 OpenBubbles.sh /app/bin/OpenBubbles
+      - install -Dm644 app.openbubbles.OpenBubbles.desktop -t /app/share/applications
+      - install -Dm644 app.openbubbles.OpenBubbles.metainfo.xml -t /app/share/metainfo
+      - for size in 128 256 512; do install -Dm644 icon-$size.png /app/share/icons/hicolor/${size}x${size}/apps/app.openbubbles.OpenBubbles.png; done
+    sources:
+      # Each the tarball `:desktop:crossDistribution` made for that architecture, as the OpenBubbles/site release
+      # v2.0.0+206 publishes it; the checksum is that file's (built 2026-12-03 22:38 and 22:39, uploaded 2026-12-04
+      # 03:47 UTC; GitHub's own digest for each matches), so a new build means a new checksum.
+      - type: archive
+        only-arches:
+          - x86_64
+        url: https://github.com/OpenBubbles/site/releases/download/v2.0.0%2B206/OpenBubbles-2.0.0%2B236-linux-x64.tar.gz
+        sha256: fa22fc8c856520147de0c1e044f20ef9d213d711b90e93011d75eac9578567cc
+      - type: archive
+        only-arches:
+          - aarch64
+        url: https://github.com/OpenBubbles/site/releases/download/v2.0.0%2B206/OpenBubbles-2.0.0%2B236-linux-aarch64.tar.gz
+        sha256: ef0ee2a75e95f215858347cce8e7bdb4451bf4a3a906fedc73824eca0d9d2447
+      - type: file
+        path: app.openbubbles.OpenBubbles.desktop
+      - type: file
+        path: app.openbubbles.OpenBubbles.metainfo.xml
+      - type: file
+        path: icon-128.png
+      - type: file
+        path: icon-256.png
+      - type: file
+        path: icon-512.png
+      - type: script
+        dest-filename: OpenBubbles.sh
+        commands:
+          - exec /app/lib/openbubbles/bin/OpenBubbles "$@"
