@@ -125,18 +125,18 @@ modules:
       - for size in 128 256 512; do install -Dm644 icon-$size.png /app/share/icons/hicolor/${size}x${size}/apps/app.openbubbles.OpenBubbles.png; done
     sources:
       # Each the tarball `:desktop:crossDistribution` made for that architecture, as the OpenBubbles/site release
-      # v2.0.0+208 publishes it; the checksum is that file's (built 2026-12-24; GitHub's own digest for each matches),
+      # v2.0.0+209 publishes it; the checksum is that file's (built 2026-12-25; GitHub's own digest for each matches),
       # so a new build means a new checksum.
       - type: archive
         only-arches:
           - x86_64
-        url: https://github.com/OpenBubbles/site/releases/download/v2.0.0%2B208/OpenBubbles-2.0.0%2B236-linux-x64.tar.gz
-        sha256: 34e284f07b3ab33cae658e0d4f44dd259d2b93a27eaf5c73c1fd5f311656646a
+        url: https://github.com/OpenBubbles/site/releases/download/v2.0.0%2B209/OpenBubbles-2.0.0%2B236-linux-x64.tar.gz
+        sha256: e8e1be3f45f1de29539eec5d39bad9891723af1e020584e689024eb6227229c2
       - type: archive
         only-arches:
           - aarch64
-        url: https://github.com/OpenBubbles/site/releases/download/v2.0.0%2B208/OpenBubbles-2.0.0%2B236-linux-aarch64.tar.gz
-        sha256: b0612d0f16c9eb618a324d1ffdd95a9f0dac919cf933a5bfa3db43bb15e6e81e
+        url: https://github.com/OpenBubbles/site/releases/download/v2.0.0%2B209/OpenBubbles-2.0.0%2B236-linux-aarch64.tar.gz
+        sha256: eeaf0236c14c7ab21e9edb2608f30c128e9b7986c8b6481eeb7f7e39eb09f79a
       - type: file
         path: app.openbubbles.OpenBubbles.desktop
       - type: file
